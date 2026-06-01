@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>PropMind AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0c0f; --surface: #111418; --surface2: #181c22; --border: #232830;
+      --accent: #f0b429; --accent2: #e07b39; --text: #e8eaf0; --muted: #6b7280;
+      --danger: #ef4444; --success: #22c55e; --user-bubble: #1a2035; --ai-bubble: #141a14;
+    }
+    body { font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events: none; z-index: 9999; opacity: 0.4; }
+
+    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+    .logo { display: flex; align-items: center; gap: 8px; }
+    .logo-icon { width: 30px; height: 30px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+    .logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 17px; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent); }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .status-pill { display: flex; align-items: center; gap: 5px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px; font-size: 10px; color: var(--muted); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .settings-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; color: var(--muted); transition: all .15s; }
+    .settings-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Setup */
+    #setup-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; gap: 20px; overflow-y: auto; }
+    .setup-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px 20px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 18px; }
+    .setup-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 20px; }
+    .setup-subtitle { font-size: 11px; color: var(--muted); line-height: 1.6; }
+    .input-group { display: flex; flex-direction: column; gap: 7px; }
+    .input-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+    .api-input { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; outline: none; width: 100%; transition: border-color .2s; }
+    .api-input:focus { border-color: var(--accent); }
+    .api-input::placeholder { color: var(--muted); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; border-radius: 10px; padding: 13px 20px; color: #0a0c0f; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer; width: 100%; transition: opacity .2s, transform .1s; }
+    .btn-primary:active { transform: scale(.98); }
+
+    /* Chat */
+    #chat-screen { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+    .properties-bar { padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 7px; overflow-x: auto; flex-shrink: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .properties-bar::-webkit-scrollbar { display: none; }
+    .prop-tag { display: flex; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 5px 10px; font-size: 10px; color: var(--muted); white-space: nowrap; cursor: pointer; transition: all .15s; }
+    .prop-tag.active { background: rgba(240,180,41,.1); border-color: var(--accent); color: var(--accent); }
+    .add-prop-btn { background: transparent; border: 1px dashed var(--border); border-radius: 20px; padding: 5px 10px; font-size: 10px; color: var(--muted); cursor: pointer; white-space: nowrap; font-family: 'DM Mono', monospace; transition: all .15s; }
+
+    #messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 11px; -webkit-overflow-scrolling: touch; }
+    .message { display: flex; flex-direction: column; gap: 3px; animation: fadeUp .3s ease; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .message.user { align-items: flex-end; }
+    .message.assistant { align-items: flex-start; }
+    .msg-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; padding: 0 4px; }
+    .msg-bubble { max-width: 88%; padding: 11px 14px; border-radius: 14px; font-size: 13px; line-height: 1.6; }
+    .message.user .msg-bubble { background: var(--user-bubble); border: 1px solid #2a3555; border-bottom-right-radius: 4px; }
+    .message.assistant .msg-bubble { background: var(--ai-bubble); border: 1px solid #1e2e1e; border-bottom-left-radius: 4px; }
+    .msg-actions { display: flex; gap: 6px; margin-top: 3px; }
+    .msg-action-btn { background: none; border: none; color: var(--muted); font-size: 10px; cursor: pointer; font-family: 'DM Mono', monospace; padding: 2px 6px; border-radius: 4px; transition: color .15s, background .15s; }
+    .msg-action-btn:hover { color: var(--accent); background: rgba(240,180,41,.08); }
+    .typing-indicator { display: flex; align-items: center; gap: 4px; padding: 11px 14px; background: var(--ai-bubble); border: 1px solid #1e2e1e; border-radius: 14px; border-bottom-left-radius: 4px; width: fit-content; }
+    .typing-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: typingBounce 1.2s infinite; }
+    .typing-dot:nth-child(2){animation-delay:.2s} .typing-dot:nth-child(3){animation-delay:.4s}
+    @keyframes typingBounce { 0%,60%,100%{transform:translateY(0);opacity:.4} 30%{transform:translateY(-4px);opacity:1} }
+
+    .input-area { padding: 10px 14px 16px; background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+    .speaking-bar { display: none; align-items: center; gap: 8px; padding: 7px 10px; background: rgba(240,180,41,.08); border: 1px solid rgba(240,180,41,.2); border-radius: 8px; margin-bottom: 8px; font-size: 11px; color: var(--accent); }
+    .speaking-bar.active { display: flex; }
+    .speaking-waves { display: flex; gap: 2px; align-items: center; }
+    .wave-bar { width: 3px; border-radius: 2px; background: var(--accent); animation: wave .8s infinite; }
+    .wave-bar:nth-child(1){height:8px;animation-delay:0s} .wave-bar:nth-child(2){height:14px;animation-delay:.1s} .wave-bar:nth-child(3){height:10px;animation-delay:.2s} .wave-bar:nth-child(4){height:16px;animation-delay:.15s} .wave-bar:nth-child(5){height:8px;animation-delay:.05s}
+    @keyframes wave { 0%,100%{transform:scaleY(.5)} 50%{transform:scaleY(1)} }
+    .stop-speaking-btn { margin-left: auto; background: none; border: none; color: var(--accent); cursor: pointer; font-size: 11px; font-family: 'DM Mono', monospace; }
+    .input-row { display: flex; gap: 7px; align-items: flex-end; }
+    .text-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; outline: none; resize: none; max-height: 100px; min-height: 42px; line-height: 1.5; transition: border-color .2s; -webkit-appearance: none; }
+    .text-input:focus { border-color: var(--accent); }
+    .text-input::placeholder { color: var(--muted); }
+    .icon-btn { width: 42px; height: 42px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; flex-shrink: 0; font-size: 17px; -webkit-tap-highlight-color: transparent; }
+    .icon-btn.send { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #0a0c0f; }
+    .icon-btn.recording { background: rgba(239,68,68,.15); border-color: var(--danger); color: var(--danger); animation: recordPulse 1s infinite; }
+    @keyframes recordPulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.3)} 50%{box-shadow:0 0 0 6px rgba(239,68,68,0)} }
+
+    /* Mic hint */
+    .mic-hint { font-size: 10px; color: var(--muted); text-align: center; margin-top: 6px; }
+
+    /* Settings modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 500; align-items: flex-end; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 16px; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 17px; }
+    .modal-close { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; }
+    .btn-danger { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.3); border-radius: 10px; padding: 11px 20px; color: var(--danger); font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; width: 100%; transition: opacity .2s; }
+
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: 12px; color: var(--text); opacity: 0; transition: all .3s; z-index: 1000; white-space: nowrap; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .welcome-msg { text-align: center; padding: 28px 14px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+    .welcome-msg .big { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .welcome-msg .accent { color: var(--accent); }
+    .quick-prompts { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 14px; }
+    .quick-prompt { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 11px; color: var(--muted); cursor: pointer; font-family: 'DM Mono', monospace; transition: all .15s; -webkit-tap-highlight-color: transparent; }
+    .quick-prompt:active { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏠</div>
+    <div class="logo-text">Prop<span>Mind</span></div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      <span id="status-text">Ready</span>
+    </div>
+    <div class="settings-btn" onclick="openSettings()">⚙️</div>
+  </div>
+</header>
+
+<!-- Setup Screen -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div>
+      <div class="setup-title">Welcome to PropMind 🏠</div>
+      <div style="margin-top:8px" class="setup-subtitle">Your AI property management assistant. Enter your Anthropic API key to get started. It's stored only in your browser.</div>
+    </div>
+    <div class="input-group">
+      <div class="input-label">Anthropic API Key</div>
+      <input type="password" id="api-key-input" class="api-input" placeholder="sk-ant-api03-..." />
+    </div>
+    <div class="input-group">
+      <div class="input-label">Your Name (optional)</div>
+      <input type="text" id="name-input" class="api-input" placeholder="e.g. Will" />
+    </div>
+    <button class="btn-primary" onclick="startApp()">Launch PropMind →</button>
+    <div class="setup-subtitle" style="font-size:10px">Your API key never leaves your device.</div>
+  </div>
+</div>
+
+<!-- Chat Screen -->
+<div id="chat-screen">
+  <div class="properties-bar" id="properties-bar">
+    <div class="prop-tag active" onclick="selectProperty('all')">📋 All</div>
+    <button class="add-prop-btn" onclick="addProperty()">+ Add Property</button>
+  </div>
+
+  <div id="messages">
+    <div class="welcome-msg">
+      <div class="big">Hey <span class="accent" id="welcome-name"></span> 👋</div>
+      Ask me anything about your properties. I track issues, give maintenance advice, and help you stay proactive.
+      <div class="quick-prompts">
+        <div class="quick-prompt" onclick="quickSend('What should I check first when inspecting a new property?')">🔍 Inspection checklist</div>
+        <div class="quick-prompt" onclick="quickSend('How do I deal with a cockroach problem fast?')">🪳 Roach solutions</div>
+        <div class="quick-prompt" onclick="quickSend('What are signs of water damage I should look for?')">💧 Water damage</div>
+        <div class="quick-prompt" onclick="quickSend('Give me a summary of all property issues I told you about')">📊 Property summary</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="speaking-bar" id="speaking-bar">
+      <div class="speaking-waves">
+        <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      </div>
+      <span>Speaking...</span>
+      <button class="stop-speaking-btn" onclick="stopSpeaking()">Stop ✕</button>
+    </div>
+    <div class="input-row">
+      <button class="icon-btn" id="mic-btn" onclick="toggleRecording()" title="Voice input">🎙️</button>
+      <textarea class="text-input" id="text-input" placeholder="Ask about your properties..." rows="1" onkeydown="handleKeydown(event)" oninput="autoResize(this)"></textarea>
+      <button class="icon-btn send" onclick="sendMessage()">↑</button>
+    </div>
+    <div class="mic-hint" id="mic-hint"></div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">⚙️ Settings</div>
+      <button class="modal-close" onclick="closeSettings()">×</button>
+    </div>
+    <div class="input-group">
+      <div class="input-label">API Key</div>
+      <input type="password" id="settings-api-input" class="api-input" placeholder="sk-ant-api03-..." />
+    </div>
+    <div class="input-group">
+      <div class="input-label">Your Name</div>
+      <input type="text" id="settings-name-input" class="api-input" placeholder="e.g. Will" />
+    </div>
+    <button class="btn-primary" onclick="saveSettings()">Save Changes</button>
+    <button class="btn-danger" onclick="clearAllData()">🗑️ Clear All Data & Reset</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let apiKey = '', userName = '', conversationHistory = [], properties = {}, activeProperty = 'all';
+  let isRecording = false, recognition = null, synth = window.speechSynthesis, isSpeaking = false, currentUtterance = null;
+  let mediaRecorder = null, audioChunks = [];
+
+  // ── Persistence ──────────────────────────────────────────
+  function loadSaved() {
+    try {
+      const saved = localStorage.getItem('propmind_data');
+      if (saved) {
+        const d = JSON.parse(saved);
+        apiKey = d.apiKey || ''; userName = d.userName || '';
+        properties = d.properties || {}; conversationHistory = d.conversationHistory || [];
+        if (apiKey) startApp(true);
+      }
+    } catch(e) {}
+  }
+  function saveData() {
+    try { localStorage.setItem('propmind_data', JSON.stringify({ apiKey, userName, properties, conversationHistory })); } catch(e) {}
+  }
+
+  // ── App start ─────────────────────────────────────────────
+  function startApp(fromSaved = false) {
+    if (!fromSaved) {
+      apiKey = document.getElementById('api-key-input').value.trim();
+      userName = document.getElementById('name-input').value.trim();
+      if (!apiKey || !apiKey.startsWith('sk-ant')) { showToast('Please enter a valid Anthropic API key'); return; }
+    }
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('chat-screen').style.display = 'flex';
+    document.getElementById('welcome-name').textContent = userName || 'there';
+    document.getElementById('status-text').textContent = 'Connected';
+    detectMicSupport();
+    renderProperties();
+    if (conversationHistory.length > 0) renderHistory();
+    saveData();
+  }
+
+  // ── Mic detection & Safari fallback ──────────────────────
+  function detectMicSupport() {
+    const hint = document.getElementById('mic-hint');
+    const hasSpeechAPI = ('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window);
+    if (!hasSpeechAPI) {
+      // Safari iOS — use native input with speech keyboard
+      hint.textContent = '💡 Tap mic to use your keyboard\'s dictation (🎤 key)';
+      document.getElementById('mic-btn').onclick = activateDictation;
+    } else {
+      hint.textContent = '';
+    }
+  }
+
+  // Safari iOS: focus the textarea — the keyboard has a built-in dictation button
+  function activateDictation() {
+    const input = document.getElementById('text-input');
+    input.focus();
+    showToast('Tap the 🎤 mic key on your keyboard to dictate');
+  }
+
+  // ── Voice recording (Chrome / non-Safari) ────────────────
+  function toggleRecording() {
+    const hasSpeechAPI = ('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window);
+    if (!hasSpeechAPI) { activateDictation(); return; }
+    isRecording ? stopRecording() : startRecording();
+  }
+
+  function startRecording() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SR();
+    recognition.continuous = false; recognition.interimResults = true; recognition.lang = 'en-US';
+    recognition.onstart = () => { isRecording = true; document.getElementById('mic-btn').classList.add('recording'); document.getElementById('mic-btn').textContent = '⏹️'; document.getElementById('status-text').textContent = 'Listening...'; };
+    recognition.onresult = (e) => { const t = Array.from(e.results).map(r=>r[0].transcript).join(''); document.getElementById('text-input').value = t; autoResize(document.getElementById('text-input')); };
+    recognition.onend = () => { isRecording = false; document.getElementById('mic-btn').classList.remove('recording'); document.getElementById('mic-btn').textContent = '🎙️'; document.getElementById('status-text').textContent = 'Connected'; const t = document.getElementById('text-input').value.trim(); if(t) sendMessage(); };
+    recognition.onerror = (e) => { stopRecording(); showToast('Mic error: ' + e.error + '. Try typing instead.'); };
+    recognition.start();
+  }
+  function stopRecording() { if(recognition) recognition.stop(); }
+
+  // ── Properties ────────────────────────────────────────────
+  function renderProperties() {
+    const bar = document.getElementById('properties-bar');
+    bar.innerHTML = '<div class="prop-tag active" onclick="selectProperty(\'all\')">📋 All</div>';
+    Object.keys(properties).forEach(name => {
+      const tag = document.createElement('div');
+      tag.className = 'prop-tag' + (activeProperty === name ? ' active' : '');
+      tag.onclick = () => selectProperty(name);
+      const n = (properties[name].issues||[]).length;
+      tag.textContent = `🏠 ${name}${n ? ` (${n})` : ''}`;
+      bar.appendChild(tag);
+    });
+    const btn = document.createElement('button'); btn.className = 'add-prop-btn'; btn.textContent = '+ Add Property'; btn.onclick = addProperty; bar.appendChild(btn);
+  }
+  function selectProperty(name) {
+    activeProperty = name; renderProperties();
+    if (name !== 'all') { const issues = (properties[name]?.issues||[]).join(', ') || 'No issues logged yet'; quickSend(`Tell me about the ${name} property. Known issues: ${issues}`); }
+  }
+  function addProperty() {
+    const name = prompt('Property name or address (e.g. "Hart Street"):');
+    if (name?.trim() && !properties[name.trim()]) { properties[name.trim()] = { issues: [], notes: '' }; saveData(); renderProperties(); showToast('Added: ' + name.trim()); }
+  }
+
+  // ── Messaging ─────────────────────────────────────────────
+  async function sendMessage() {
+    const input = document.getElementById('text-input');
+    const text = input.value.trim(); if (!text) return;
+    input.value = ''; autoResize(input);
+
+    // Auto-detect issues mentioned
+    Object.keys(properties).forEach(p => {
+      if (text.toLowerCase().includes(p.toLowerCase())) {
+        ['roach','rat','mice','mold','leak','crack','broken','damaged','pest','water','smell','flea','tick','termite','ant'].forEach(k => {
+          if (text.toLowerCase().includes(k) && !properties[p].issues.includes(k)) properties[p].issues.push(k);
+        });
+        saveData(); renderProperties();
+      }
+    });
+
+    addMessageToUI('user', text);
+    conversationHistory.push({ role: 'user', content: text });
+    const typingEl = showTyping();
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system: buildSystemPrompt(), messages: conversationHistory })
+      });
+      const data = await res.json(); typingEl.remove();
+      if (data.error) { showToast('API Error: ' + data.error.message); conversationHistory.pop(); return; }
+      const reply = data.content[0].text;
+      conversationHistory.push({ role: 'assistant', content: reply }); saveData();
+      addMessageToUI('assistant', reply); speakText(reply);
+    } catch(err) { typingEl.remove(); showToast('Connection error. Check your API key.'); conversationHistory.pop(); }
+  }
+
+  function buildSystemPrompt() {
+    const propSummary = Object.keys(properties).length > 0
+      ? Object.entries(properties).map(([n,d]) => `${n} (issues: ${d.issues.length ? d.issues.join(', ') : 'none'})`).join('; ')
+      : 'No properties logged yet.';
+    return `You are PropMind, an AI assistant helping ${userName||'a property manager'} manage ~50 co-living properties in Florida. These houses rent individual rooms, keeping shared kitchen and laundry. Your job: help identify/track maintenance issues (mold, pests, leaks, structural), give practical low-budget advice, and be proactive. Keep responses conversational and concise — they may be read aloud. Current properties: ${propSummary}`;
+  }
+
+  function addMessageToUI(role, content) {
+    const msgs = document.getElementById('messages');
+    const welcome = msgs.querySelector('.welcome-msg'); if(welcome) welcome.remove();
+    const div = document.createElement('div'); div.className = `message ${role}`;
+    const label = document.createElement('div'); label.className = 'msg-label'; label.textContent = role === 'user' ? 'You' : 'PropMind';
+    const bubble = document.createElement('div'); bubble.className = 'msg-bubble'; bubble.textContent = content;
+    div.appendChild(label); div.appendChild(bubble);
+    if (role === 'assistant') {
+      const actions = document.createElement('div'); actions.className = 'msg-actions';
+      const speakBtn = document.createElement('button'); speakBtn.className = 'msg-action-btn'; speakBtn.textContent = '🔊 Speak'; speakBtn.onclick = () => speakText(content);
+      const copyBtn = document.createElement('button'); copyBtn.className = 'msg-action-btn'; copyBtn.textContent = '📋 Copy'; copyBtn.onclick = () => { navigator.clipboard?.writeText(content); showToast('Copied!'); };
+      actions.appendChild(speakBtn); actions.appendChild(copyBtn); div.appendChild(actions);
+    }
+    msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function renderHistory() { const msgs = document.getElementById('messages'); msgs.innerHTML = ''; conversationHistory.forEach(m => addMessageToUI(m.role, m.content)); }
+  function showTyping() { const msgs = document.getElementById('messages'); const div = document.createElement('div'); div.className = 'message assistant'; div.innerHTML = `<div class="msg-label">PropMind</div><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`; msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight; return div; }
+  function quickSend(text) { document.getElementById('text-input').value = text; sendMessage(); }
+  function handleKeydown(e) { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} }
+  function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; }
+
+  // ── TTS ───────────────────────────────────────────────────
+  function speakText(text) {
+    if(!synth) return; stopSpeaking();
+    const clean = text.replace(/[#*`]/g,'').substring(0,600);
+    currentUtterance = new SpeechSynthesisUtterance(clean);
+    currentUtterance.rate = 0.95; currentUtterance.pitch = 1; currentUtterance.volume = 1;
+    currentUtterance.onstart = () => { isSpeaking=true; document.getElementById('speaking-bar').classList.add('active'); document.getElementById('status-text').textContent='Speaking...'; };
+    currentUtterance.onend = () => { isSpeaking=false; document.getElementById('speaking-bar').classList.remove('active'); document.getElementById('status-text').textContent='Connected'; };
+    synth.speak(currentUtterance);
+  }
+  function stopSpeaking() { if(synth) synth.cancel(); isSpeaking=false; document.getElementById('speaking-bar').classList.remove('active'); document.getElementById('status-text').textContent='Connected'; }
+
+  // ── Settings ──────────────────────────────────────────────
+  function openSettings() {
+    document.getElementById('settings-api-input').value = apiKey;
+    document.getElementById('settings-name-input').value = userName;
+    document.getElementById('settings-modal').classList.add('open');
+  }
+  function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+  function saveSettings() {
+    const newKey = document.getElementById('settings-api-input').value.trim();
+    const newName = document.getElementById('settings-name-input').value.trim();
+    if (newKey && !newKey.startsWith('sk-ant')) { showToast('Invalid API key format'); return; }
+    if (newKey) apiKey = newKey;
+    if (newName) { userName = newName; document.getElementById('welcome-name').textContent = userName; }
+    saveData(); closeSettings(); showToast('Settings saved ✓');
+  }
+  function clearAllData() {
+    if (confirm('This will delete all properties, conversation history, and your API key. Are you sure?')) {
+      localStorage.removeItem('propmind_data');
+      location.reload();
+    }
+  }
+
+  // ── Toast ─────────────────────────────────────────────────
+  function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000); }
+
+  // Close modal on overlay tap
+  document.getElementById('settings-modal').addEventListener('click', function(e){ if(e.target===this) closeSettings(); });
+
+  loadSaved();
+</script>
+</body>
+</html>
